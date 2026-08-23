@@ -100,7 +100,7 @@ desde una terminal hereda los permisos de ésta y te da falsos positivos.
 Avisale primero que va a escuchar una voz de prueba por los parlantes o auriculares.
 
 ```bash
-mkdir -p /tmp/prueba-grabador && rm -rf /tmp/prueba-grabador/*
+rm -rf /tmp/prueba-grabador && mkdir -p /tmp/prueba-grabador
 ( sleep 4; say -v "Mónica" "Prueba del grabador. Hay que arreglar el login antes del domingo." ) &
 open -n -W -a "/Applications/Grabador de Llamadas.app" --args --grabar 15 --salida /tmp/prueba-grabador
 wait
