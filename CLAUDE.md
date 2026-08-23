@@ -1,0 +1,174 @@
+# Grabador de Llamadas
+
+App de barra de menú para macOS que graba el audio de cualquier llamada (Discord, FaceTime,
+Meet, Zoom, o una llamada de iPhone atendida en la Mac), la transcribe localmente con
+whisper.cpp y la resume con el CLI de `claude`.
+
+---
+
+# INSTRUCCIONES PARA CLAUDE
+
+Si quien te habla te pide instalar, configurar o probar esto: **hacelo vos**. No le pases
+una lista de comandos para que copie y pegue. Corré vos los comandos, contale en una línea
+qué estás haciendo en cada paso, y pedile intervención SÓLO en los tres puntos marcados
+abajo como "requiere a la persona".
+
+Hablale en español rioplatense, en segunda persona.
+
+## Paso 1 — Verificar la Mac antes de bajar nada
+
+```bash
+sw_vers -productVersion && uname -m && command -v swift brew
+```
+
+- **macOS debe ser 15 o superior.** Si es 14 o anterior, **pará acá y decíselo**: la app usa
+  `SCStreamConfiguration.captureMicrophone`, que no existe antes de macOS 15. En una Mac más
+  vieja grabaría a los demás pero no la voz de quien graba. No sigas con la instalación;
+  ofrecele avisarle a Facu para que agregue una captura de micrófono aparte con AVAudioEngine.
+- **Si falta `swift`**: hace falta correr `xcode-select --install`. Es un instalador gráfico
+  — *requiere a la persona*. Decíselo, esperá a que termine y seguí.
+- **Si falta `brew`**: hay que instalar Homebrew desde https://brew.sh. Pide contraseña de
+  administrador — *requiere a la persona*. No intentes instalarlo vos.
+
+## Paso 2 — Instalar dependencias
+
+```bash
+./Scripts/instalar.sh
+```
+
+Baja ffmpeg, whisper-cpp y el modelo en español (1,6 GB — avisale que tarda). Al final pide
+dos datos para `~/Library/Application Support/GrabadorLlamadas/config`:
+
+- `NOMBRE`: cómo etiquetar su voz en las transcripciones. Preguntáselo.
+- `CONTEXTO`: de qué suelen ser sus llamadas. Es opcional pero mejora bastante los resúmenes;
+  preguntáselo también.
+
+Si el script corre sin terminal interactiva, escribí vos el archivo con los valores que te dé.
+
+Si avisa que no encuentra el CLI de `claude`: la app igual funciona, pero da transcripción sin
+resumen. Decíselo y seguí.
+
+## Paso 3 — Compilar
+
+```bash
+./Scripts/build.sh
+```
+
+Deja `/Applications/Grabador de Llamadas.app`. Mirá lo que imprime sobre la firma:
+
+- **"firmando con: Apple Development…"** — perfecto, los permisos van a sobrevivir a futuras
+  recompilaciones.
+- **"firmando ad-hoc"** — funciona igual, pero avisale: si alguna vez recompila, va a tener
+  que volver a conceder los permisos de macOS. Si le molesta, con un Apple ID gratis en
+  Xcode → Settings → Accounts consigue un certificado y deja de pasar.
+
+## Paso 4 — Permisos (*requiere a la persona*)
+
+Vos **no podés** conceder permisos de TCC. macOS no lo permite por diseño y está bien que así sea.
+
+```bash
+open -a "/Applications/Grabador de Llamadas.app"
+```
+
+Pedile que haga esto, en este orden exacto:
+
+1. Clic en el ícono **∿** de la barra de menú → **Revisar permisos…**
+2. Aceptar el permiso de micrófono, y en Ajustes activar **Grabador de Llamadas** en
+   Grabación de Pantalla.
+3. **Salir de la app y volver a abrirla.** macOS no aplica el permiso de pantalla hasta que
+   la app reinicia. Este paso se saltea siempre y es la causa número uno de que después "no
+   funcione".
+
+## Paso 5 — Verificar
+
+```bash
+pkill -f GrabadorLlamadas
+rm -f "$HOME/Library/Application Support/GrabadorLlamadas/chequeo.txt"
+open -n -a "/Applications/Grabador de Llamadas.app" --args --chequear
+# esperá un segundo y leé el resultado:
+cat "$HOME/Library/Application Support/GrabadorLlamadas/chequeo.txt"
+```
+
+Tiene que dar todo OK. **Importante:** corré el chequeo con `open`, no ejecutando el binario
+desde la terminal. Los permisos de macOS se evalúan contra el *proceso responsable*: lanzado
+desde una terminal hereda los permisos de ésta y te da falsos positivos.
+
+## Paso 6 — Prueba real
+
+Avisale primero que va a escuchar una voz de prueba por los parlantes o auriculares.
+
+```bash
+mkdir -p /tmp/prueba-grabador && rm -rf /tmp/prueba-grabador/*
+open -n -a "/Applications/Grabador de Llamadas.app" --args --grabar 15 --salida /tmp/prueba-grabador
+( sleep 4; say -v "Mónica" "Prueba del grabador. Hay que arreglar el login antes del domingo." ) &
+( sleep 20 ) &
+wait
+ls -la /tmp/prueba-grabador/
+```
+
+Tienen que aparecer `sistema.m4a` y `mic.m4a` con tamaño distinto de cero. Verificá que
+tengan audio real y no silencio:
+
+```bash
+for f in /tmp/prueba-grabador/*.m4a; do
+  echo "$f $(ffmpeg -v info -i "$f" -af volumedetect -f null /dev/null 2>&1 | grep mean_volume)"
+done
+```
+
+Un `mean_volume` cerca de -91 dB es silencio. Después corré el post-proceso completo y
+mostrale el `resumen.md` que sale:
+
+```bash
+"/Applications/Grabador de Llamadas.app/Contents/Resources/procesar.sh" /tmp/prueba-grabador
+cat /tmp/prueba-grabador/resumen.md
+```
+
+Cuando termine, borrá `/tmp/prueba-grabador`.
+
+## Fallas conocidas
+
+Todas estas ya pasaron y se resolvieron; no las vuelvas a diagnosticar desde cero.
+
+**`mic.m4a` queda en 0 bytes o no aparece.** Casi siempre no hay entrada de audio conectada:
+las Mac mini no traen micrófono incorporado. Verificá con el paso 5 (la línea "Micrófono
+conectado"). Si dice que no hay, que conecte auriculares y listo — no es un bug del código.
+
+**El chequeo dice que falta el permiso de pantalla y la persona jura que lo dio.** Pasa cuando
+cambió la firma de la app: macOS la trata como una entidad nueva y quedan entradas viejas en
+la lista de Ajustes, así que activó la equivocada. Se arregla con:
+
+```bash
+tccutil reset ScreenCapture com.facu.grabador-llamadas
+```
+
+Después repetí el paso 4. El reset deja el permiso en "sin decidir", que es lo que hace que
+macOS vuelva a mostrar el diálogo nativo en vez de ignorar el pedido en silencio.
+
+**Hay transcripción pero no resumen.** No encuentra el CLI de `claude`. La app corre con un
+PATH mínimo; `procesar.sh` ya lo busca bajo `~/.nvm`, `~/.local/bin`, `~/.claude/local` y las
+rutas de Homebrew. Si está instalado en otro lado, agregá esa ruta a `buscar_claude()` en
+`Scripts/procesar.sh`.
+
+**El audio del sistema sale en silencio al probar con `say`.** Si lanzás el binario desde la
+misma terminal que corre el `say`, comparten proceso responsable y `excludesCurrentProcessAudio`
+descarta ese audio. Por eso el paso 6 usa `open`. Para diagnosticar existe el flag
+`--incluir-propio-audio`.
+
+**El video dura menos que el audio.** Los frames sin cambios se descartan a propósito; el
+código repone el último frame al cerrar para emparejar las duraciones. Si volvés a ver esto,
+mirá `estirarVideoHastaElFinal()` en `Recorder.swift`.
+
+## Cómo está armado
+
+- `Sources/GrabadorLlamadas/Recorder.swift` — captura con ScreenCaptureKit. El micrófono y el
+  audio del sistema van a **pistas separadas** a propósito: evita el drift de mezclar dos
+  relojes en vivo y permite transcribir cada una por su lado para saber quién dijo qué. Las
+  dos comparten el tiempo cero, y como AVAssetWriter no conserva el hueco inicial de cada
+  pista como silencio, el desfase real se guarda en `tiempos.json`.
+- `Sources/GrabadorLlamadas/AppDelegate.swift` — barra de menú.
+- `Sources/GrabadorLlamadas/Diagnostico.swift` — el chequeo del paso 5.
+- `Scripts/procesar.sh` — repone los desfases con `adelay`, mezcla, transcribe y resume.
+- `Scripts/unir_transcripciones.py` — intercala las dos transcripciones por tiempo.
+
+**No cambies `CFBundleIdentifier`** (`com.facu.grabador-llamadas`) en `Scripts/build.sh`.
+Es cosmético, cada Mac lleva sus propios permisos, y cambiarlo obliga a reconceder todo.
