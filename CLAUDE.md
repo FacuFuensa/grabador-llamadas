@@ -84,10 +84,12 @@ Pedile que haga esto, en este orden exacto:
 ```bash
 pkill -f GrabadorLlamadas
 rm -f "$HOME/Library/Application Support/GrabadorLlamadas/chequeo.txt"
-open -n -a "/Applications/Grabador de Llamadas.app" --args --chequear
-# esperá un segundo y leé el resultado:
+open -n -W -a "/Applications/Grabador de Llamadas.app" --args --chequear
 cat "$HOME/Library/Application Support/GrabadorLlamadas/chequeo.txt"
 ```
+
+El `-W` hace que `open` no vuelva hasta que la app termina, así el archivo ya está escrito
+cuando lo leés. No metas un `sleep`: además de frágil, muchos entornos lo bloquean.
 
 Tiene que dar todo OK. **Importante:** corré el chequeo con `open`, no ejecutando el binario
 desde la terminal. Los permisos de macOS se evalúan contra el *proceso responsable*: lanzado
@@ -99,12 +101,14 @@ Avisale primero que va a escuchar una voz de prueba por los parlantes o auricula
 
 ```bash
 mkdir -p /tmp/prueba-grabador && rm -rf /tmp/prueba-grabador/*
-open -n -a "/Applications/Grabador de Llamadas.app" --args --grabar 15 --salida /tmp/prueba-grabador
 ( sleep 4; say -v "Mónica" "Prueba del grabador. Hay que arreglar el login antes del domingo." ) &
-( sleep 20 ) &
+open -n -W -a "/Applications/Grabador de Llamadas.app" --args --grabar 15 --salida /tmp/prueba-grabador
 wait
 ls -la /tmp/prueba-grabador/
 ```
+
+Otra vez `-W`: bloquea los 15 segundos que dura la grabación mientras el `say` suena en
+segundo plano, y cuando vuelve los archivos ya están cerrados.
 
 Tienen que aparecer `sistema.m4a` y `mic.m4a` con tamaño distinto de cero. Verificá que
 tengan audio real y no silencio:
