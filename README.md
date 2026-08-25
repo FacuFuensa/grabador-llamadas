@@ -70,6 +70,16 @@ CERO_OPS_URL="https://…"          # la URL del cockpit
 CERO_REUNIONES_TOKEN="…"          # el mismo valor que CERO_REUNIONES_TOKEN en el cockpit
 ```
 
+Si ya tenías grabaciones hechas **antes** de configurar el cockpit, subilas sin volver a
+transcribirlas:
+
+```bash
+Scripts/procesar.sh --solo-subir "~/Documents/Grabaciones de llamadas/<carpeta>"
+```
+
+Con `--titulo "..."` le forzás el título (las grabaciones viejas no traen el `#` que ahora
+pide el prompt del resumen).
+
 Es opcional y no bloquea nada: si fallan la red o el token, el resumen queda igual en tu
 Mac y el script te lo avisa. Para resubir una reunión vieja alcanza con volver a correr
 `Scripts/procesar.sh <carpeta>` — el cockpit deduplica por el nombre de la carpeta, así
