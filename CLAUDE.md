@@ -129,6 +129,24 @@ cat /tmp/prueba-grabador/resumen.md
 
 Cuando termine, borrá `/tmp/prueba-grabador`.
 
+## Paso 7 — Cockpit (opcional)
+
+Si la persona usa el cockpit **cero-ops**, preguntale si quiere que sus reuniones se
+suban solas ahí. Se agregan dos líneas a `~/Library/Application Support/GrabadorLlamadas/config`:
+
+```sh
+CERO_OPS_URL="https://…"
+CERO_REUNIONES_TOKEN="…"
+```
+
+El token es el mismo `CERO_REUNIONES_TOKEN` que tiene configurado el cockpit — se lo
+tiene que pasar quien lo administra, vos no lo podés generar. Sin esas dos líneas todo
+funciona igual, sólo que las reuniones quedan únicamente en su Mac.
+
+Para probar que quedó bien, corré `Scripts/procesar.sh` sobre una grabación ya hecha y
+fijate que imprima `--- cockpit: 200`. La subida es idempotente: deduplica por el nombre
+de la carpeta, así que reprocesar no duplica la reunión.
+
 ## Fallas conocidas
 
 Todas estas ya pasaron y se resolvieron; no las vuelvas a diagnosticar desde cero.

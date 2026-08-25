@@ -11,7 +11,12 @@ SOPORTE="$HOME/Library/Application Support/GrabadorLlamadas"
 # tus llamadas, para que el resumen apunte a lo que te importa). La crea instalar.sh.
 NOMBRE="Vos"
 CONTEXTO=""
+CERO_OPS_URL=""
+CERO_REUNIONES_TOKEN=""
 [[ -f "$SOPORTE/config" ]] && source "$SOPORTE/config"
+# Exportadas porque el paso de subida las lee desde python (os.environ), y
+# `source` deja las variables sin exportar.
+export NOMBRE CONTEXTO CERO_OPS_URL CERO_REUNIONES_TOKEN
 MODELO="$SOPORTE/models/ggml-large-v3-turbo.bin"
 NUCLEOS=$(sysctl -n hw.perflevel0.logicalcpu 2>/dev/null || sysctl -n hw.logicalcpu)
 
@@ -117,6 +122,8 @@ PROMPT="Abajo va la transcripción de una llamada.${CONTEXTO:+ Contexto: $CONTEX
 
 Escribí en español rioplatense un resumen en Markdown con esta estructura, omitiendo las secciones que queden vacías:
 
+# Un título de 3 a 6 palabras que diga de qué se trató la reunión
+
 ## De qué se habló
 Tres o cuatro renglones, en prosa.
 
@@ -144,6 +151,68 @@ else
   { echo "# Resumen — no generado"; echo;
     echo "El resumen automático falló, pero la transcripción completa quedó en \`transcripcion.md\`."; } > resumen.md
   rm -f resumen.tmp resumen.err
+fi
+
+# --------------------------------------------------------------- 4. cockpit
+# Sube la reunión a cero-ops para que quede en la pestaña Transcripts y los
+# pendientes se puedan tildar desde ahí. Es opcional: si no está configurado,
+# la grabación queda igual de completa en la carpeta.
+if [[ -n "${CERO_OPS_URL:-}" && -n "${CERO_REUNIONES_TOKEN:-}" ]]; then
+  echo "--- subiendo al cockpit"
+  # La carpeta se llama "2026-08-24 21-30": de ahí salen la fecha y el id de dedup.
+  CARPETA_NOMBRE=$(basename "$CARPETA")
+  FECHA_ISO=$(python3 -c "
+import datetime, sys, re
+m = re.match(r'(\d{4})-(\d{2})-(\d{2}) (\d{2})-(\d{2})', sys.argv[1])
+if m:
+    print(datetime.datetime(*map(int, m.groups())).astimezone().isoformat())
+else:
+    print(datetime.datetime.now().astimezone().isoformat())
+" "$CARPETA_NOMBRE")
+  DUR=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 llamada.m4a 2>/dev/null | cut -d. -f1)
+
+  RESPUESTA=$(python3 -c "
+import json, os, sys, urllib.request
+
+def leer(nombre):
+    try:
+        with open(nombre, encoding='utf-8') as f: return f.read()
+    except OSError:
+        return None
+
+cuerpo = json.dumps({
+    'resumen_md': leer('resumen.md') or '',
+    'transcripcion': leer('transcripcion.md'),
+    'fecha': sys.argv[1],
+    'duracion_seg': int(sys.argv[2]) if sys.argv[2].isdigit() else None,
+    'owner': os.environ.get('NOMBRE') or None,
+    'id_externo': sys.argv[3],
+}).encode()
+
+req = urllib.request.Request(
+    os.environ['CERO_OPS_URL'].rstrip('/') + '/api/reuniones/ingest',
+    data=cuerpo, method='POST',
+    headers={'Content-Type': 'application/json',
+             'Authorization': 'Bearer ' + os.environ['CERO_REUNIONES_TOKEN']})
+try:
+    with urllib.request.urlopen(req, timeout=30) as r:
+        print(r.status, r.read().decode()[:300])
+except Exception as e:
+    detalle = ''
+    if hasattr(e, 'read'):
+        try: detalle = e.read().decode()[:300]
+        except Exception: pass
+    print('ERROR', e, detalle)
+    sys.exit(1)
+" "$FECHA_ISO" "${DUR:-0}" "$CARPETA_NOMBRE" 2>&1)
+
+  if [[ $? -eq 0 ]]; then
+    echo "--- cockpit: $RESPUESTA"
+  else
+    # No es motivo para fallar: el resumen ya está en la carpeta y se puede
+    # resubir después con este mismo script.
+    echo "aviso: no se pudo subir al cockpit — $RESPUESTA"
+  fi
 fi
 
 echo "=== $(date '+%H:%M:%S') listo ==="

@@ -69,6 +69,12 @@ else
     read -r NOMBRE
     echo -n "¿De qué suelen ser tus llamadas? (enter para omitir): "
     read -r CONTEXTO
+    echo -n "URL del cockpit cero-ops (enter para no subir nada): "
+    read -r CERO_OPS_URL
+    if [[ -n "$CERO_OPS_URL" ]]; then
+      echo -n "Token de ingesta (CERO_REUNIONES_TOKEN): "
+      read -r CERO_REUNIONES_TOKEN
+    fi
   fi
   NOMBRE=${NOMBRE:-$DEFECTO}
   cat > "$SOPORTE/config" <<CONF
@@ -77,6 +83,12 @@ NOMBRE="${NOMBRE}"
 # Contexto opcional para que el resumen apunte a lo que te importa.
 # Ej: "charlas con mis hermanos sobre un proyecto web"
 CONTEXTO="${CONTEXTO:-}"
+
+# Opcional: subir cada reunión al cockpit cero-ops (pestaña Transcripts), para
+# tener los resúmenes de todos juntos y poder tildar los pendientes.
+# Dejalas vacías si no lo usás: la grabación queda igual en esta Mac.
+CERO_OPS_URL="${CERO_OPS_URL:-}"
+CERO_REUNIONES_TOKEN="${CERO_REUNIONES_TOKEN:-}"
 CONF
   echo "guardado en $SOPORTE/config"
 fi

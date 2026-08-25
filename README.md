@@ -59,6 +59,22 @@ Dos cosas a tener en cuenta:
   cada Mac lleva sus propios permisos, así que no hace falta cambiarlo — y cambiarlo obliga
   a reconceder los permisos.
 
+### Subir las reuniones al cockpit
+
+Si completás estas dos líneas en el mismo archivo de config, cada reunión se sube sola
+al cockpit **cero-ops** apenas termina de transcribirse, y aparece en la pestaña
+**Transcripts** con los pendientes tildables:
+
+```sh
+CERO_OPS_URL="https://…"          # la URL del cockpit
+CERO_REUNIONES_TOKEN="…"          # el mismo valor que CERO_REUNIONES_TOKEN en el cockpit
+```
+
+Es opcional y no bloquea nada: si fallan la red o el token, el resumen queda igual en tu
+Mac y el script te lo avisa. Para resubir una reunión vieja alcanza con volver a correr
+`Scripts/procesar.sh <carpeta>` — el cockpit deduplica por el nombre de la carpeta, así
+que no se duplica.
+
 ### Tu configuración
 
 En `~/Library/Application Support/GrabadorLlamadas/config`:
