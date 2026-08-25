@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
@@ -97,6 +98,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         resumen.state = abrirResumen ? .on : .off
         menu.addItem(resumen)
 
+        let inicio = item("Abrir al iniciar sesión", #selector(accionToggleInicio))
+        inicio.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
+        menu.addItem(inicio)
+
         menu.addItem(.separator())
 
         let recientes = NSMenuItem(title: "Grabaciones recientes", action: nil, keyEquivalent: "")
@@ -151,6 +156,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func accionSalir() { NSApp.terminate(nil) }
+
+    /// Sin esto la app no está en la barra después de un reinicio, y el primer síntoma
+    /// es "no veo el botón".
+    @objc private func accionToggleInicio() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            alerta("No se pudo cambiar el arranque automático", error.localizedDescription)
+        }
+        armarMenu()
+    }
 
     @objc private func accionRevisarPermisos() {
         let items = Diagnostico.correr(pidiendoPermisos: true)
