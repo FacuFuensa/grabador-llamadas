@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Carbon.HIToolbox
 import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -9,6 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var estado: Estado = .libre { didSet { refrescarIcono() } }
 
     private let recorder = Recorder()
+    // La captura rápida lleva su propio estado: si usara el `estado` de acá, sacar una
+    // foto en medio de una llamada apagaría el punto rojo del ícono.
+    private let captura = CapturaRapida()
+    private var atajo: AtajoGlobal?
+    private var atajoOcupado = false
     private var statusItem: NSStatusItem!
     private var cronometro: Timer?
     private var procesos: [Process] = []
@@ -45,6 +51,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         try? FileManager.default.createDirectory(at: raizGrabaciones, withIntermediateDirectories: true)
+
+        captura.hayLlamadaEnCurso = { [weak self] in self?.recorder.grabando ?? false }
+        captura.onCambio = { [weak self] in self?.armarMenu() }
+        captura.arrancar()
+
+        // ⌥⌘C. Si otra app ya lo tiene, RegisterEventHotKey falla y no dice quién: el aviso
+        // va en el título del ítem del menú, porque una alerta en cada arranque sería peor
+        // que el problema.
+        atajo = AtajoGlobal(tecla: UInt32(kVK_ANSI_C),
+                            modificadores: UInt32(optionKey | cmdKey)) { [weak self] in
+            self?.captura.abrir()
+        }
+        atajoOcupado = (atajo == nil)
+        armarMenu()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -85,6 +105,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let m = NSMenuItem(title: "Transcribiendo…", action: nil, keyEquivalent: "")
             m.isEnabled = false
             menu.addItem(m)
+        }
+
+        var titulo = "Captura rápida"
+        let sinSubir = captura.pendientes
+        if sinSubir > 0 { titulo += " (\(sinSubir) sin subir)" }
+        if atajoOcupado { titulo += " — ⌥⌘C ocupado" }
+        let cap = NSMenuItem(title: titulo, action: #selector(accionCaptura), keyEquivalent: "c")
+        cap.keyEquivalentModifierMask = [.command, .option]
+        cap.target = self
+        menu.addItem(cap)
+
+        if sinSubir > 0 {
+            menu.addItem(item("Reintentar las capturas sin subir", #selector(accionReintentarCapturas)))
         }
 
         menu.addItem(.separator())
@@ -128,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(item("Abrir carpeta de grabaciones", #selector(accionAbrirRaiz)))
         menu.addItem(item("Revisar permisos…", #selector(accionRevisarPermisos)))
+        menu.addItem(item("Configurar el token de capturas…", #selector(accionToken)))
 
         menu.addItem(.separator())
         menu.addItem(item("Salir", #selector(accionSalir), key: "q"))
@@ -168,6 +202,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } catch {
             alerta("No se pudo cambiar el arranque automático", error.localizedDescription)
+        }
+        armarMenu()
+    }
+
+    @objc private func accionCaptura() { captura.abrir() }
+
+    @objc private func accionReintentarCapturas() { captura.subirCola(manual: true) }
+
+    /// El token nunca pasa por un archivo ni por el historial del shell: se pega acá y va
+    /// derecho al Keychain, escrito por la propia app para que después pueda leerlo sin
+    /// que macOS pregunte nada.
+    @objc private func accionToken() {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = "Token de la captura rápida"
+        a.informativeText = "Pegá el CERO_CAPTURAS_TOKEN del cockpit. Se guarda en el Keychain "
+            + "de esta Mac; no queda en ningún archivo del repo."
+        let campo = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
+        campo.placeholderString = Llavero.leerToken() == nil
+            ? "pegalo acá"
+            : "ya hay uno guardado — pegá otro para reemplazarlo"
+        a.accessoryView = campo
+        a.addButton(withTitle: "Guardar")
+        a.addButton(withTitle: "Cancelar")
+        a.window.initialFirstResponder = campo
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        do {
+            try Llavero.guardarToken(campo.stringValue)
+            if Config.urlCockpit == nil {
+                alerta("Token guardado, pero falta la URL del cockpit",
+                       "Agregá CERO_OPS_URL a ~/Library/Application Support/GrabadorLlamadas/config.")
+            } else {
+                captura.subirCola(manual: true)
+            }
+        } catch {
+            alerta("No se pudo guardar el token", error.localizedDescription)
         }
         armarMenu()
     }

@@ -69,6 +69,8 @@ else
     read -r NOMBRE
     echo -n "¿De qué suelen ser tus llamadas? (enter para omitir): "
     read -r CONTEXTO
+    echo -n "¿Quién sos en el cockpit? mateo / joaco / facu (enter para omitir): "
+    read -r AUTOR
     echo -n "URL del cockpit cero-ops (enter para no subir nada): "
     read -r CERO_OPS_URL
     if [[ -n "$CERO_OPS_URL" ]]; then
@@ -83,6 +85,10 @@ NOMBRE="${NOMBRE}"
 # Contexto opcional para que el resumen apunte a lo que te importa.
 # Ej: "charlas con mis hermanos sobre un proyecto web"
 CONTEXTO="${CONTEXTO:-}"
+
+# Quién sos en el cockpit: mateo, joaco o facu. Es el "autor" de las capturas rápidas.
+# Si lo dejás vacío se deriva de NOMBRE; si tampoco da, la captura entra sin autor.
+AUTOR="${AUTOR:-}"
 
 # Opcional: subir cada reunión al cockpit cero-ops (pestaña Transcripts), para
 # tener los resúmenes de todos juntos y poder tildar los pendientes.
@@ -99,6 +105,12 @@ if ! command -v claude >/dev/null \
    && ! ls "$HOME"/.nvm/versions/node/*/bin/claude >/dev/null 2>&1; then
   echo "aviso: no encontré el CLI de 'claude'. Sin él vas a tener transcripción pero no"
   echo "       resumen automático. Se instala desde https://claude.com/claude-code"
+fi
+
+if [[ -n "$(sed -n 's/^CERO_OPS_URL="\(.*\)"/\1/p' "$SOPORTE/config" 2>/dev/null)" ]]; then
+  echo
+  echo "captura rápida: el token va al Keychain, no a este archivo. Después de compilar,"
+  echo "               abrí la app y usá el menú ∿ → «Configurar el token de capturas…»."
 fi
 
 echo "=== listo. Ahora compilá con: ./Scripts/build.sh ==="

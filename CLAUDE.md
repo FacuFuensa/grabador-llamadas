@@ -4,6 +4,10 @@ App de barra de menú para macOS que graba el audio de cualquier llamada (Discor
 Meet, Zoom, o una llamada de iPhone atendida en la Mac), la transcribe localmente con
 whisper.cpp y la resume con el CLI de `claude`.
 
+También tiene **captura rápida**: ⌥⌘C congela la pantalla, se abre una ventanita para dictar
+o escribir dos palabras, y eso entra al Tablero del cockpit cero-ops como pendiente sin
+dueño. Si te piden instalar *eso*, el documento es **`INSTALAR.md`**, no éste.
+
 ---
 
 # INSTRUCCIONES PARA CLAUDE
@@ -147,6 +151,24 @@ Para probar que quedó bien, corré `Scripts/procesar.sh` sobre una grabación y
 fijate que imprima `--- cockpit: 200`. La subida es idempotente: deduplica por el nombre
 de la carpeta, así que reprocesar no duplica la reunión.
 
+## Paso 8 — Captura rápida (opcional)
+
+Necesita `CERO_OPS_URL` en el config (paso 2) y el `CERO_CAPTURAS_TOKEN`, que es **distinto**
+del de reuniones y lo pasa Facu. El token va al Keychain, nunca a un
+archivo: ícono ∿ → **Configurar el token de capturas…** y se pega ahí.
+
+Para verificar de punta a punta — esto manda un pendiente de verdad al Tablero, que es lo
+único que prueba que el token sirve:
+
+```bash
+open -n -W -a "/Applications/Grabador de Llamadas.app" --args \
+  --capturar --texto "ops prueba de la captura rápida"
+cat "$HOME/Library/Application Support/GrabadorLlamadas/ultima-captura.txt"
+```
+
+Con `--sin-mandar` hace todo menos el POST y descarta el material. El paso a paso completo,
+con los puntos que requieren a la persona, está en `INSTALAR.md`.
+
 ## Fallas conocidas
 
 Todas estas ya pasaron y se resolvieron; no las vuelvas a diagnosticar desde cero.
@@ -176,6 +198,18 @@ misma terminal que corre el `say`, comparten proceso responsable y `excludesCurr
 descarta ese audio. Por eso el paso 6 usa `open`. Para diagnosticar existe el flag
 `--incluir-propio-audio`.
 
+**La captura rápida sale en negro o falla.** Es el permiso de Grabación de Pantalla — el
+mismo que usa la grabación de llamadas, así que si las llamadas andan, esto también. Si no,
+mirá dos párrafos más arriba.
+
+**El menú dice "⌥⌘C ocupado".** Otra app registró esa combinación antes.
+`RegisterEventHotKey` falla pero no dice cuál, así que no hay nada que diagnosticar: el ítem
+del menú sigue funcionando. Suele ser un lanzador tipo Raycast o Alfred.
+
+**macOS pregunta por el llavero después de recompilar.** Sólo pasa con firma ad-hoc: el ítem
+del Keychain quedó atado al hash del binario viejo. "Permitir siempre" y listo. Con un
+certificado Apple Development no pasa nunca.
+
 **El video dura menos que el audio.** Los frames sin cambios se descartan a propósito; el
 código repone el último frame al cerrar para emparejar las duraciones. Si volvés a ver esto,
 mirá `estirarVideoHastaElFinal()` en `Recorder.swift`.
@@ -191,6 +225,18 @@ mirá `estirarVideoHastaElFinal()` en `Recorder.swift`.
 - `Sources/GrabadorLlamadas/Diagnostico.swift` — el chequeo del paso 5.
 - `Scripts/procesar.sh` — repone los desfases con `adelay`, mezcla, transcribe y resume.
 - `Scripts/unir_transcripciones.py` — intercala las dos transcripciones por tiempo.
+- `Sources/GrabadorLlamadas/CapturaRapida.swift` — la captura rápida sin interfaz: sacar la
+  foto con `screencapture`, dejar la nota en la cola, transcribir con el mismo whisper, y el
+  POST a `/api/pendientes/ingest`. Acá vive también `Config`, que lee el archivo `config`.
+- `Sources/GrabadorLlamadas/PanelCaptura.swift` — la ventanita.
+- `Sources/GrabadorLlamadas/AtajoGlobal.swift` — ⌥⌘C con `RegisterEventHotKey`. Es Carbon y
+  está deprecado; se usa igual porque es la única API de atajo global que **no** pide permiso
+  de Monitoreo de Entrada, y esta app ya pide dos permisos.
+- `Sources/GrabadorLlamadas/Llavero.swift` — el token en el Keychain.
+
+**La captura rápida no toca el `Estado` del `AppDelegate`.** Ese enum maneja el ícono
+∿ / grabando / procesando de las llamadas; si la captura lo usara, sacar una foto en medio de
+una llamada apagaría el punto rojo. Su estado vive adentro de `CapturaRapida`.
 
 **No cambies `CFBundleIdentifier`** (`com.facu.grabador-llamadas`) en `Scripts/build.sh`.
 Es cosmético, cada Mac lleva sus propios permisos, y cambiarlo obliga a reconceder todo.

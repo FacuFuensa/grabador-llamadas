@@ -7,6 +7,21 @@ terminar te deja la transcripción y un resumen con las decisiones y los pendien
 No hace falta que la app de la llamada lo permita: captura lo que suena en la Mac,
 así que funciona con todas por igual.
 
+## Captura rápida
+
+**⌥⌘C** congela la pantalla, abre una ventanita para dictar o escribir dos palabras, y eso
+entra al Tablero del cockpit **cero-ops** como pendiente sin dueño, con la captura adjunta.
+Sirve para cuando arreglando una cosa aparece otra y anotarla cuesta más que la nota.
+
+- Arrancá la frase con el proyecto — `ops`, `arq`, `platform` o `app` — y el cockpit lo
+  resuelve solo, sin dejar la palabra en el título.
+- **⌘R** dicta (mismo whisper local que las llamadas), **Enter** manda, **Escape** descarta.
+- Si no hay internet la nota queda guardada y se sube sola. El menú dice cuántas faltan.
+
+Necesita `CERO_OPS_URL` en el config y el `CERO_CAPTURAS_TOKEN`, que **va al Keychain**, no a
+un archivo: ícono ∿ → *Configurar el token de capturas…*. La instalación paso a paso está en
+[`INSTALAR.md`](INSTALAR.md), escrita para que se la puedas dar a leer a Claude Code.
+
 ## Qué te queda después de cada llamada
 
 En `~/Documents/Grabaciones de llamadas/2026-08-19 21-30/`:

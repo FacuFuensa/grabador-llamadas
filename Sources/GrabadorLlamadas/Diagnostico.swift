@@ -61,6 +61,24 @@ enum Diagnostico {
         items.append(Item(ok: claude != nil, que: "CLI de claude",
                           detalle: claude ?? "sin esto hay transcripción pero no resumen"))
 
+        // La captura rápida es opcional: si no está configurada no cuenta como falta.
+        // Configurada a medias sí, porque ahí sí hay algo roto.
+        let token = Llavero.leerToken() != nil
+        let cockpit = Config.urlCockpit
+        let capturaOK: Bool
+        let capturaDetalle: String
+        switch (cockpit, token) {
+        case (nil, false):
+            capturaOK = true;  capturaDetalle = "sin configurar (opcional)"
+        case (nil, true):
+            capturaOK = false; capturaDetalle = "hay token pero falta CERO_OPS_URL en el config"
+        case (.some(let u), false):
+            capturaOK = false; capturaDetalle = "falta el token: menú → Configurar el token de capturas… (\(u))"
+        case (.some(let u), true):
+            capturaOK = true;  capturaDetalle = u
+        }
+        items.append(Item(ok: capturaOK, que: "Captura rápida", detalle: capturaDetalle))
+
         let scripts = Bundle.main.url(forResource: "procesar", withExtension: "sh") != nil
         items.append(Item(ok: scripts, que: "Scripts dentro de la app",
                           detalle: scripts ? "" : "recompilá con Scripts/build.sh"))
